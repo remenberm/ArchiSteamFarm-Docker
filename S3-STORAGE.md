@@ -221,7 +221,7 @@ ghcr.io/remenberm/archisteamfarm-docker:latest
 Health check path: `/`. Environment:
 
 ```ini
-ASF_S3_BUCKET=git-gamerfarm-render
+ASF_S3_BUCKET=my-asf-config
 ASF_S3_PREFIX=render/asf
 ASF_S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
 ASF_S3_REGION=us-west-004
