@@ -127,7 +127,8 @@ USER 1000:1000
 
 WORKDIR /app
 
-# No curl in the runtime image: a plain TCP connect to the IPC port is enough to know the process is alive
-HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/1242"]
+# No curl in the runtime image: a plain TCP connect to the IPC port is enough to know the process is alive.
+# PORT is honoured so the same image works locally (1242) and on PaaS platforms that inject their own port (Render).
+HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 CMD bash -c "exec 3<>/dev/tcp/127.0.0.1/${PORT:-1242}"
 
 ENTRYPOINT ["/usr/local/bin/asf-entrypoint.sh"]

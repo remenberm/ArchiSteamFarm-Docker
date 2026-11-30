@@ -205,6 +205,47 @@ the last few seconds of bot database writes (which ASF also treats as non-critic
 
 ---
 
+## Render (and other PaaS that inject `PORT`)
+
+Render assigns the listening port through the `PORT` environment variable, and the entrypoint honours it: when neither
+`ASF_IPC_CONFIG_JSON` nor a `config/IPC.config` from the bucket is present, ASF binds `0.0.0.0:$PORT` (and `1242` when
+`PORT` is unset, e.g. plain Docker). The image health check uses the same port. Render's disks are ephemeral, which is
+exactly what this fork is built for.
+
+Create a **Web Service → Deploy an existing image** with:
+
+```
+ghcr.io/remenberm/archisteamfarm-docker:latest
+```
+
+Health check path: `/`. Environment:
+
+```ini
+ASF_S3_BUCKET=git-gamerfarm-render
+ASF_S3_PREFIX=render/asf
+ASF_S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
+ASF_S3_REGION=us-west-004
+ASF_S3_ACCESS_KEY=<keyID>
+ASF_S3_SECRET_KEY=<applicationKey>
+ASF_S3_FORCE_PATH_STYLE=true
+ASF_S3_SYNC_INTERVAL=60
+ASF_IPC_PASSWORD=<strong-password>
+ASF_GLOBAL_CONFIG_JSON={"IPC":true,"Headless":true,"SteamOwnerID":76561198000000000}
+```
+
+Notes for Render:
+
+* Use a prefix that belongs to this deployment only (`render/asf`, `prod/render-asf`, …). Never point it at the
+  prefix used by another running instance — one writer per prefix.
+* Do **not** set `ASF_IPC_CONFIG_JSON` unless you want a fixed port; `PORT` is handled for you.
+* Render restarts (deploys, spin-down of free instances, OOM kills) are harmless: the container has no state, everything
+  is re-pulled from the bucket on boot.
+* Free instances have 512 MB of RAM and spin down when idle; for a handful of bots a paid instance is the realistic
+  choice. `ASF_GLOBAL_CONFIG_JSON` can carry `"OptimizationMode":1` (minimal memory) if needed.
+* The same variable list works for Railway / Fly.io / Koyeb — they also inject `PORT`.
+
+---
+
 ## Operational notes
 
 * **Secrets**: `ASF_IPC_PASSWORD`, `ASF_S3_SECRET_KEY` and bot passwords are read from the environment only. They are never written to the bucket. Prefer platform secret stores (`envFrom.secretRef`, Cloud Run secrets, Docker secrets piped into variables) over plain `-e` on a shared host.

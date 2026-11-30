@@ -16,9 +16,12 @@ mkdir -p config logs
 export ASF_HEADLESS
 
 # Bind the IPC/WebUI endpoint to all interfaces, unless the user provided an explicit IPC.config (either through
-# the bucket, or through ASF_IPC_CONFIG_JSON itself).
+# the bucket, or through ASF_IPC_CONFIG_JSON itself). PaaS platforms such as Render inject PORT and expect the
+# container to listen on it, so PORT is honoured whenever ASF has not been configured explicitly.
+ASF_IPC_PORT="${PORT:-1242}"
+
 if [ -z "${ASF_IPC_CONFIG_JSON-}" ] && [ ! -f config/IPC.config ]; then
-	ASF_IPC_CONFIG_JSON='{"Kestrel":{"Endpoints":{"Http":{"Url":"http://0.0.0.0:1242"}}}}'
+	ASF_IPC_CONFIG_JSON="{\"Kestrel\":{\"Endpoints\":{\"Http\":{\"Url\":\"http://0.0.0.0:${ASF_IPC_PORT}\"}}}}"
 	export ASF_IPC_CONFIG_JSON
 fi
 
