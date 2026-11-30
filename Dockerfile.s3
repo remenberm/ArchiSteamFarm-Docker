@@ -21,7 +21,7 @@ WORKDIR /app
 # not initialized. Copy the whole context and fall back to fetching the same repository in that case.
 COPY --link . /app
 
-RUN --mount=type=cache,target=/root/.npm <<EOF
+RUN --mount=type=cache,target=/root/.npm,sharing=locked <<EOF
     set -eu
 
     if [ ! -f /app/ASF-ui/package.json ]; then
@@ -57,7 +57,7 @@ COPY --link . .
 # Always take the UI bundle from the node stage, the context copy above may not contain one
 COPY --from=build-ui --link /app/ASF-ui/dist ASF-ui/dist
 
-RUN --mount=type=cache,target=/root/.nuget/packages <<EOF
+RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked <<EOF
     set -eu
 
     dotnet --info
