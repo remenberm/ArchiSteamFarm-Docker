@@ -1,0 +1,63 @@
+# Example: ASF with all of its configuration stored in an S3-compatible bucket.
+#
+# The container has no volume at all - stopping it loses nothing except the local log files.
+#
+#   docker compose -f docker-compose.example.yml up -d
+#
+# For Cloudflare R2 / Backblaze B2 / MinIO adjust ASF_S3_ENDPOINT, ASF_S3_REGION and
+# ASF_S3_FORCE_PATH_STYLE (path-style must stay enabled for MinIO and most gateways).
+
+services:
+  asf:
+    image: ghcr.io/example/archisteamfarm-s3:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.s3
+    container_name: asf
+    restart: unless-stopped
+    ports:
+      - "1242:1242"
+    environment:
+      # --- configuration storage -------------------------------------------------
+      ASF_S3_BUCKET: asf-config
+      ASF_S3_PREFIX: asf
+      ASF_S3_REGION: us-east-1
+      # S3-compatible gateways only, remove for AWS S3:
+      ASF_S3_ENDPOINT: https://s3.example.com
+      ASF_S3_FORCE_PATH_STYLE: "true"
+      # Leave empty to use the instance role / default AWS credential chain instead:
+      ASF_S3_ACCESS_KEY: ${ASF_S3_ACCESS_KEY:-}
+      ASF_S3_SECRET_KEY: ${ASF_S3_SECRET_KEY:-}
+      ASF_S3_SYNC_INTERVAL: "60"
+
+      # --- ASF configuration through environment variables ----------------------
+      # Secret: the IPC password used by the WebUI and the API (plain text, never stored in the bucket)
+      ASF_IPC_PASSWORD: ${ASF_IPC_PASSWORD:-change-me}
+      # Extra global settings merged over config/ASF.json
+      ASF_GLOBAL_CONFIG_JSON: >-
+        {"IPC":true,"Headless":true,"SteamOwnerID":76561198000000000,"UpdateChannel":0}
+      # Optional: whole bot configuration through the environment (files are not uploaded to the bucket)
+      # ASF_BOTS_JSON: >-
+      #   {"my_account":{"Enabled":true,"SteamLogin":"my_account","SteamPassword":"secret","OnlineStatus":0}}
+      # Optional: only a secret for a bot whose config lives in the bucket
+      # ASF_BOT_MY_ACCOUNT_STEAM_PASSWORD: secret
+
+      # --- IPC/WebUI binding inside the container ------------------------------
+      # (default already binds 0.0.0.0:1242; override to change port / enable TLS / restrict address)
+      # ASF_IPC_CONFIG_JSON: >-
+      #   {"Kestrel":{"Endpoints":{"Http":{"Url":"http://0.0.0.0:1242"}}}}
+
+      # Optional: plain AWS credential chain variables (alternative to ASF_S3_ACCESS_KEY)
+      # AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      # AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+
+    # No volumes on purpose. Uncomment only if you want the logs to survive restarts.
+    # volumes:
+    #   - ./logs:/app/logs
+
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:1242/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      start_period: 90s
+      retries: 3

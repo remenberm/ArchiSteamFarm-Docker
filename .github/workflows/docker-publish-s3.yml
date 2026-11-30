@@ -1,0 +1,142 @@
+name: ASF-S3 Docker image
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      push_image:
+        description: Push the built image to the registry
+        required: false
+        default: true
+        type: boolean
+
+env:
+  REGISTRY: ghcr.io
+  DOCKERFILE: Dockerfile.s3
+  PLATFORMS: linux/amd64,linux/arm64
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-s3-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and push image
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          show-progress: false
+
+      - name: Prepare environment outputs
+        shell: bash
+        run: |
+          set -eu
+
+          echo "IMAGE_NAME=$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry
+        if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.push_image)
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=s3,enable={{is_default_branch}}
+            type=ref,event=tag
+            type=sha,format=short
+          labels: |
+            org.opencontainers.image.title=ArchiSteamFarm (S3 configuration storage)
+            org.opencontainers.image.description=ArchiSteamFarm with ASF-ui and S3-backed, environment-driven configuration
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ env.DOCKERFILE }}
+          platforms: ${{ env.PLATFORMS }}
+          push: ${{ github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.push_image) }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: true
+          sbom: true
+          cache-from: type=gha,scope=asf-s3
+          cache-to: type=gha,mode=max,scope=asf-s3
+
+  verify:
+    name: Verify image (amd64)
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          show-progress: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build local image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ env.DOCKERFILE }}
+          platforms: linux/amd64
+          load: true
+          tags: asf-s3:verify
+          cache-from: type=gha,scope=asf-s3
+
+      - name: Run image and check IPC/WebUI endpoint
+        shell: bash
+        run: |
+          set -eu
+
+          docker run --detach --name asf-verify --publish 1242:1242 \
+            --env ASF_IPC_PASSWORD=verify-password \
+            --env ASF_GLOBAL_CONFIG_JSON='{"IPC":true,"Headless":true}' \
+            asf-s3:verify
+
+          for attempt in $(seq 1 60); do
+            if curl -fsS -o /dev/null "http://127.0.0.1:1242/"; then
+              echo "ASF-ui responded after ${attempt} attempts"
+              exit 0
+            fi
+
+            sleep 5
+          done
+
+          echo "ASF-ui did not respond, dumping container logs"
+          docker logs asf-verify
+          exit 1
+
+      - name: Stop container
+        if: always()
+        run: |
+          docker rm -f asf-verify || true

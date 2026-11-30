@@ -1,0 +1,4 @@
+[submodule "ASF-ui"]
+	path = ASF-ui
+	url = https://github.com/JustArchiNET/ASF-ui.git
+	branch = main
