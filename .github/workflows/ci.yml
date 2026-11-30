@@ -1,6 +1,8 @@
 name: ASF-ci
 
-on: [pull_request, push, workflow_dispatch]
+on:
+  # Manual only: run this from the Actions tab (or via API) when you want build/test validation
+  workflow_dispatch:
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true

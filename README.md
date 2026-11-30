@@ -47,7 +47,7 @@ docker run -d --name asf --restart unless-stopped -p 1242:1242 \
 
 ```sh
 docker run -d --name asf -p 1242:1242 --restart unless-stopped \
-  -e ASF_S3_BUCKET=git-gamerfarm-render \
+  -e ASF_S3_BUCKET=my-asf-config \
   -e ASF_S3_PREFIX=prod/asf-1 \
   -e ASF_S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com \
   -e ASF_S3_REGION=us-west-004 \
@@ -201,9 +201,10 @@ docker build -f Dockerfile.s3 -t asf-s3 .
 ASF-ui 优先取 `ASF-ui` submodule（`git clone --recurse-submodules …`）；submodule 没初始化时构建会自动从 GitHub
 拉取（`ASF_UI_REF`，默认 `main`）。
 
-发布由 [`.github/workflows/docker-publish-s3.yml`](.github/workflows/docker-publish-s3.yml) 自动完成：
+发布由 [`.github/workflows/docker-publish-s3.yml`](.github/workflows/docker-publish-s3.yml) 负责（**手动触发**）：
 
-- 触发条件：推送到 `main`、打 `v*` tag、手动 `workflow_dispatch`；
+- **只有手动触发**（`workflow_dispatch`）：push 代码不会自动出镜像，需要在 Actions 页面点
+  **Run workflow**，或调 `POST /repos/<owner>/<repo>/actions/workflows/docker-publish-s3.yml/dispatches`；
 - 构建 `linux/amd64` + `linux/arm64`，推到 `ghcr.io/<owner>/<repo>`，标签为 `latest` / `s3`（默认分支）、
   `sha-<short>` 和 release tag；
 - 之后还有一个 job：重新构建镜像、启动容器、等到 WebUI 在 1242 端口应答为止（冒烟测试）。
