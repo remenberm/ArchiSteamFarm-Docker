@@ -14,8 +14,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Fork: keep validation on Linux only, macOS/Windows runners are slow and macOS capacity is unreliable here
         configuration: [Debug, Release]
-        os: [macos-latest, ubuntu-latest, windows-latest]
+        os: [ubuntu-latest]
 
     runs-on: ${{ matrix.os }}
 
