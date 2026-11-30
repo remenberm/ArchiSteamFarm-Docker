@@ -1,0 +1,38 @@
+# Render Blueprint for ArchiSteamFarm with S3-backed, stateless configuration.
+# Docs: S3-STORAGE.md ("Render" section). Secrets are marked sync:false, fill them in the Render dashboard.
+services:
+  - type: web
+    name: asf
+    runtime: image
+    image:
+      url: ghcr.io/remenberm/archisteamfarm-docker:latest
+    plan: starter
+    region: oregon
+    healthCheckPath: /
+    autoDeploy: false
+    envVars:
+      # --- configuration storage (Backblaze B2, S3-compatible) -------------------------
+      - key: ASF_S3_BUCKET
+        value: git-gamerfarm-render
+      - key: ASF_S3_PREFIX
+        value: render/asf
+      - key: ASF_S3_ENDPOINT
+        value: https://s3.us-west-004.backblazeb2.com
+      - key: ASF_S3_REGION
+        value: us-west-004
+      - key: ASF_S3_FORCE_PATH_STYLE
+        value: "true"
+      - key: ASF_S3_SYNC_INTERVAL
+        value: "60"
+      - key: ASF_S3_ACCESS_KEY
+        sync: false
+      - key: ASF_S3_SECRET_KEY
+        sync: false
+
+      # --- ASF configuration through environment variables -----------------------------
+      - key: ASF_IPC_PASSWORD
+        sync: false
+      - key: ASF_GLOBAL_CONFIG_JSON
+        value: '{"IPC":true,"Headless":true,"SteamOwnerID":76561198000000000}'
+
+      # PORT is injected by Render and honoured by the image entrypoint, do not set it here.
