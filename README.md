@@ -7,7 +7,7 @@
 
 本项目是 **[ArchiSteamFarm](https://github.com/JustArchiNET/ArchiSteamFarm) 的无状态分支**：把整个 `config` 目录
 放到 S3（或任何 S3 兼容对象存储）里，配置可以全部用环境变量给定，并打包成一个自带 ASF-ui 的容器镜像——
-**不需要任何持久卷**，可以直接跑在 Render、Fly.io、Railway、Koyeb 或者裸的 `docker run` 上，容器删了重建，
+**不需要任何持久卷，专为Render等无持久化磁盘的容器使用**，可以直接跑在 Render、Fly.io、Railway、Koyeb 或者裸的 `docker run` 上，容器删了重建，
 状态自动从桶里恢复。
 
 上游 ASF 需要一个可写、持久的 `config/` 目录和一叠 JSON 文件；本分支把这个前提去掉了：
