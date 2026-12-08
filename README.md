@@ -195,11 +195,20 @@ spec:
 ## 构建与发布
 
 ```sh
-docker build -f Dockerfile.s3 -t asf-s3 .
+docker build -t asf-s3 .
 ```
 
-ASF-ui 优先取 `ASF-ui` submodule（`git clone --recurse-submodules …`）；submodule 没初始化时构建会自动从 GitHub
-拉取（`ASF_UI_REF`，默认 `main`）。
+仓库里有三个 Dockerfile，**根目录 `Dockerfile` 就是无状态 S3 版**（PaaS 的自动探测基本都只看根目录那一个）：
+
+| 文件 | 用途 |
+| --- | --- |
+| `Dockerfile` | 无状态 S3 版（默认，根目录） |
+| `Dockerfile.s3` | 同一构建流程的别名（仅头部注释不同），CI 显式用它构建 |
+| `Dockerfile.upstream` | 上游原版（配置挂本地卷，无 S3 支持） |
+
+ASF-ui 优先取 `ASF-ui` submodule（`git clone --recurse-submodules …`）；**submodule 没初始化时（多数 PaaS 平台
+就是普通 `git clone`）构建会自动从 GitHub 拉取**（`ASF_UI_REF`，默认 `main`），因此构建过程不依赖
+`.git/modules/ASF-ui`，可以直接在 orkestr / Render / Zeabur 这类只克隆仓库的平台上构建。
 
 发布由 [`.github/workflows/docker-publish-s3.yml`](.github/workflows/docker-publish-s3.yml) 负责（**手动触发**）：
 
@@ -227,11 +236,11 @@ ghcr.io/remenberm/archisteamfarm-docker:latest      # 同时有 :s3、:sha-<shor
 | `ArchiSteamFarm/Storage/S3ConfigStorage.cs` | 桶 ↔ `config/` 同步（启动拉取、变更推送、周期对账、关机冲刷） |
 | `ArchiSteamFarm/Storage/EnvironmentConfig.cs` | 纯环境变量配置层（全局/bot 覆盖、env 生成文件、secret 判定） |
 | `ArchiSteamFarm/Program.cs` | 在配置加载前接入存储初始化，关停时冲刷 |
-| `Dockerfile.s3`、`docker/entrypoint.sh` | 镜像构建：ASF-ui、`dotnet publish`、非 root 运行时、`PORT` 处理 |
+| `Dockerfile`、`Dockerfile.s3`、`docker/entrypoint.sh` | 镜像构建：ASF-ui、`dotnet publish`、非 root 运行时、`PORT` 处理（根 `Dockerfile` 即无状态版） |
 | `S3-STORAGE.md` | 完整变量表、行为说明、示例、排错 |
 | `render.yaml`、`docker-compose.example.yml` | 现成的部署描述 |
 | `.github/workflows/docker-publish-s3.yml` | 多架构 GHCR 构建 + 容器冒烟测试 |
-| `Dockerfile`、`Dockerfile.Service` | 上游原版，未改动 |
+| `Dockerfile.upstream`、`Dockerfile.Service` | 上游原版，未改动 |
 
 ---
 

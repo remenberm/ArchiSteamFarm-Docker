@@ -62,11 +62,15 @@ RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked <<EOF
 
     dotnet --info
 
-    case "$TARGETARCH" in
-        "amd64") asf_variant="${TARGETOS}-x64" ;;
-        "arm") asf_variant="${TARGETOS}-${TARGETARCH}" ;;
-        "arm64") asf_variant="${TARGETOS}-${TARGETARCH}" ;;
-        *) echo "ERROR: Unsupported CPU architecture: ${TARGETARCH}"; exit 1 ;;
+    # TARGETARCH/TARGETOS are injected by BuildKit; fall back to host defaults for classic builders
+    arch="${TARGETARCH:-amd64}"
+    os="${TARGETOS:-linux}"
+
+    case "$arch" in
+        "amd64") asf_variant="${os}-x64" ;;
+        "arm") asf_variant="${os}-${arch}" ;;
+        "arm64") asf_variant="${os}-${arch}" ;;
+        *) echo "ERROR: Unsupported CPU architecture: ${arch}"; exit 1 ;;
     esac
 
     dotnet publish ArchiSteamFarm -c "$CONFIGURATION" -o "out" -p:ASFVariant=docker -p:ContinuousIntegrationBuild=true -p:UseAppHost=false -r "$asf_variant" --no-self-contained --nologo
